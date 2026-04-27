@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Jogo da Memória 2D | Encontre os pares</title>
+    <style>
+        * {
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(145deg, #1a472a 0%, #0e2a1a 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'Poppins', system-ui, -apple-system, 'Roboto', sans-serif;
+            margin: 0;
+            padding: 20px;
+        }
+
+        /* Container principal */
+        .game-container {
+            background: rgba(255, 248, 205, 0.9);
+            border-radius: 70px 70px 50px 50px;
+            padding: 20px 25px 30px 25px;
+            box-shadow: 0 25px 40px rgba(0, 0, 0, 0.5), inset 0 1px 2px rgba(255, 255, 200, 0.6);
+            backdrop-filter: blur(2px);
+        }
+
+        /* Cabeçalho */
+        .game-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 25px;
+            padding: 0 12px;
+        }
+
+        .stats {
+            background: #2c1e12;
+            padding: 8px 20px;
+            border-radius: 60px;
+            color: #f9e7b3;
+            font-weight: bold;
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.4), 0 3px 6px rgba(0,0,0,0.2);
+        }
+
+        .stats span {
+            font-size: 1.7rem;
+            font-weight: 800;
+            margin-left: 8px;
+            color: #ffd966;
+            letter-spacing: 1px;
+        }
+
+        .title {
+            background: #ffcf7a;
+            padding: 6px 20px;
+            border-radius: 50px;
+            font-weight: bold;
+            color: #3b2a1f;
+            font-size: 1.3rem;
+            box-shadow: 0 4px 0 #a5662a;
+            transform: translateY(-2px);
+        }
+
+        .btn-restart {
+            background: #ff9f4a;
+            border: none;
+            font-size: 1.2rem;
+            font-weight: bold;
+            padding: 8px 24px;
+            border-radius: 40px;
+            cursor: pointer;
+            color: #2d1f0f;
+            transition: 0.1s linear;
+            box-shadow: 0 5px 0 #a0522d;
+            font-family: inherit;
+        }
+
+        .btn-restart:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #a0522d;
+        }
+
+        /* Mensagem de vitória */
+        .victory-message {
+            text-align: center;
+            background: gold;
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 60px;
+            font-weight: bold;
+            font-size: 1.3rem;
+            color: #2e241a;
+            transition: 0.2s;
+            letter-spacing: 1px;
+        }
+
+        /* Grid do jogo - responsivo 2D */
+        .memory-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(70px, 110px));
+            justify-content: center;
+            gap: 14px 18px;
+            margin: 20px 0 15px 0;
+            padding: 5px;
+        }
+
+        /* Cartas 3D / Estilo 2D com profundidade */
+        .card {
+            aspect-ratio: 3 / 4;
+            background: transparent;
+            perspective: 800px;
+            cursor: pointer;
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.4s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+            transform-style: preserve-3d;
+            border-radius: 20px;
+            box-shadow: 0 10px 15px -5px rgba(0, 0, 0, 0.4);
+        }
+
+        /* estado virado */
+        .card.flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+
+        /* estado combinado (desabilitado, mantém virado) */
+        .card.matched .card-inner {
+            transform: rotateY(180deg);
+            filter: drop-shadow(0 0 6px #b9f6ca);
+        }
+
+        .card.matched {
+            cursor: default;
+            filter: brightness(1.03) saturate(1.05);
+        }
+
+        /* frente e verso */
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #fef7e0;
+            overflow: hidden;
+            box-sizing: border-box;
+        }
+
+        /* verso: motivo floral / madeira */
+        .card-back {
+            background: repeating-linear-gradient(45deg, #ffda99, #ffda99 12px, #f5bc70 12px, #f5bc70 24px);
+            border: 3px solid #e0a158;
+            transform: rotateY(0deg);
+            box-shadow: inset 0 0 0 2px #fff3cf;
+        }
+
+        .card-back::after {
+            content: "?";
+            font-size: 3rem;
+            font-weight: bold;
+            color: #b45f2b;
+            text-shadow: 2px 2px 0 #ffeaac;
+            opacity: 0.8;
+        }
+
+        /* frente: imagem e fundo claro */
+        .card-front {
+            background: #fffaf0;
+            transform: rotateY(180deg);
+            border: 3px solid #ffc107;
+            padding: 10px;
+            flex-direction: column;
+        }
+
+        .card-front img {
+            max-width: 80%;
+            max-height: 70%;
+            object-fit: contain;
+            display: block;
+            margin: 8px auto;
+            border-radius: 12px;
+            filter: drop-shadow(2px 4px 6px rgba(0,0,0,0.2));
+        }
+
+        .card-name {
+            font-size: 0.7rem;
+            font-weight: bold;
+            margin-top: 6px;
+            color: #aa6f3c;
+            background: #fff0cf;
+            padding: 2px 8px;
+            border-radius: 40px;
+        }
+
+        /* Responsivo */
+        @media (max-width: 550px) {
+            .memory-grid {
+                grid-template-columns: repeat(4, minmax(65px, 85px));
+                gap: 10px;
+            }
+            .card-name {
+                font-size: 0.55rem;
+            }
+            .stats span {
+                font-size: 1.3rem;
+            }
+            .btn-restart {
+                padding: 5px 16px;
+                font-size: 1rem;
+            }
+            .title {
+                font-size: 1rem;
+            }
+        }
+
+        @media (max-width: 430px) {
+            .memory-grid {
+                gap: 8px;
+            }
+            .card-front img {
+                max-width: 70%;
+            }
+        }
+
+        /* efeito desabilitado temporário */
+        .card.disabled {
+            pointer-events: none;
+            filter: brightness(0.96);
+        }
+
+        footer {
+            text-align: center;
+            font-size: 0.7rem;
+            margin-top: 10px;
+            color: #4e3a28;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <div class="game-header">
+        <div class="stats">
+            🧩 Movimentos: <span id="moveCount">0</span>
+        </div>
+        <div class="title">🐾 MEMORY 2D 🐾</div>
+        <button class="btn-restart" id="restartBtn">🔄 Nova Partida</button>
+    </div>
+
+    <div class="memory-grid" id="memoryGrid"></div>
+
+    <div id="victoryMessage" class="victory-message" style="display: none;">✨ PARABÉNS! VOCÊ VENCEU! ✨</div>
+    <footer>📸 Clique nas cartas | Encontre todos os pares</footer>
+</div>
+
+<script>
+    // ---------- LISTA DE PERSONAGENS (IMAGENS DA INTERNET - IMAGENS VIA CDN SEGURAS) ----------
+    // Usaremos imagens de personagens fofos/animais livres, provenientes do repositório "Placekittens" / "Robohash" + assets confiáveis.
+    // Para garantir funcionamento offline e sem erros, usamos imagens de gatos fofos da API "cataas" (endpoint público) e também imagens alternativas.
+    // Porém, cataas pode ter lentidão, mas são confiáveis. Adicionaremos também imagens de placeholder que não quebram (via placeholder animais).
+    // Vamos usar imagens estáveis: "https://cdn-icons-png.flaticon.com/512/..." mas garantiremos todos os links com CORS amigável.
+    // O melhor: imagens de emoji grandes? Não, queremos imagens reais. Usaremos coleção de ícones de animais do "cdn-icons" com licença gratuita.
+    // Para total funcionamento, selecionamos 8 pares (16 cartas) com URLs de imagens de alta confiabilidade:
+    
+    // Definição dos pares: cada objeto possui um ID único, nome e url da imagem.
+    // Usamos imagens de animais e personagens divertidos, todas acessíveis e com boa aparência.
+    const PAIRS_DATA = [
+        { id: 0, name: "🐱 Gatinho", url: "https://cdn-icons-png.flaticon.com/512/1998/1998627.png" },
+        { id: 1, name: "🐶 Cachorro", url: "https://cdn-icons-png.flaticon.com/512/620/620851.png" },
+        { id: 2, name: "🦊 Raposa", url: "https://cdn-icons-png.flaticon.com/512/1623/1623681.png" },
+        { id: 3, name: "🐼 Panda", url: "https://cdn-icons-png.flaticon.com/512/1998/1998613.png" },
+        { id: 4, name: "🐸 Sapo", url: "https://cdn-icons-png.flaticon.com/512/1998/1998698.png" },
+        { id: 5, name: "🐧 Pinguim", url: "https://cdn-icons-png.flaticon.com/512/3042/3042651.png" },
+        { id: 6, name: "🦉 Coruja", url: "https://cdn-icons-png.flaticon.com/512/975/975687.png" },
+        { id: 7, name: "🐒 Macaco", url: "https://cdn-icons-png.flaticon.com/512/1998/1998715.png" }
+    ];
+    
+    // Construção do baralho: cada par duplicado (8 pares = 16 cartas)
+    let cardsData = [];       // armazena objetos com id, pairId, nome, imgUrl, uniqueId
+    let gameBoard = [];       // referência DOM?
+    let moveCounter = 0;
+    let lockBoard = false;    // trava durante animação/verificação
+    let firstCard = null, secondCard = null;
+    let matchedPairs = 0;
+    let totalPairs = PAIRS_DATA.length;
+    
+    // Elementos DOM
+    const gridContainer = document.getElementById("memoryGrid");
+    const moveSpan = document.getElementById("moveCount");
+    const victoryDiv = document.getElementById("victoryMessage");
+    const restartBtn = document.getElementById("restartBtn");
+    
+    // Inicializa ou reinicia o jogo
+    function initGame() {
+        // Reset globais
+        moveCounter = 0;
+        updateMoveCounter();
+        matchedPairs = 0;
+        victoryDiv.style.display = "none";
+        lockBoard = false;
+        if (firstCard) firstCard = null;
+        if (secondCard) secondCard = null;
+        
+        // Criar array de cartas duplicando os pares e depois embaralhar
+        let deck = [];
+        PAIRS_DATA.forEach((pair, idx) => {
+            // Cada par gera duas cartas com mesmo pairId
+            deck.push({
+                uniqueId: Math.random() * 1000000 + Date.now() + idx + 'a',
+                pairId: idx,
+                name: pair.name,
+                imgUrl: pair.url,
+                isFlipped: false,
+                isMatched: false,
+                element: null
+            });
+            deck.push({
+                uniqueId: Math.random() * 1000000 + Date.now() + idx + 'b',
+                pairId: idx,
+                name: pair.name,
+                imgUrl: pair.url,
+                isFlipped: false,
+                isMatched: false,
+                element: null
+            });
+        });
+        
+        // Embaralhar (Fisher-Yates)
+        for (let i = deck.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [deck[i], deck[j]] = [deck[j], deck[i]];
+        }
+        
+        cardsData = deck;
+        renderBoard();
+    }
+    
+    // Renderiza o grid dinamicamente, associando eventos
+    function renderBoard() {
+        gridContainer.innerHTML = "";
+        // Para cada carta, criar elemento visual
+        cardsData.forEach((card, index) => {
+            const cardDiv = document.createElement("div");
+            cardDiv.className = "card";
+            if (card.isMatched) cardDiv.classList.add("matched");
+            if (card.isFlipped) cardDiv.classList.add("flipped");
+            cardDiv.setAttribute("data-index", index);
+            
+            const inner = document.createElement("div");
+            inner.className = "card-inner";
+            
+            // Face frontal (com imagem)
+            const frontDiv = document.createElement("div");
+            frontDiv.className = "card-front";
+            const img = document.createElement("img");
+            img.src = card.imgUrl;
+            img.alt = card.name;
+            // tratamento de erro na imagem: fallback
+            img.onerror = function() {
+                if (!this.dataset.fallback) {
+                    this.dataset.fallback = "true";
+                    this.src = "https://cdn-icons-png.flaticon.com/512/1040/1040253.png";
+                    this.alt = "carta";
+                }
+            };
+            const nameSpan = document.createElement("span");
+            nameSpan.className = "card-name";
+            nameSpan.innerText = card.name;
+            frontDiv.appendChild(img);
+            frontDiv.appendChild(nameSpan);
+            
+            // Face traseira (verso)
+            const backDiv = document.createElement("div");
+            backDiv.className = "card-back";
+            
+            inner.appendChild(frontDiv);
+            inner.appendChild(backDiv);
+            cardDiv.appendChild(inner);
+            
+            // Evento de clique
+            cardDiv.addEventListener("click", (e) => {
+                e.stopPropagation();
+                onCardClick(index);
+            });
+            
+            gridContainer.appendChild(cardDiv);
+            card.element = cardDiv;
+        });
+        
+        // Atualizar referência visual dos estados
+        syncVisualsFromData();
+    }
+    
+    // Sincroniza classes baseadas nos estados de cardsData
+    function syncVisualsFromData() {
+        cardsData.forEach((card, idx) => {
+            const el = card.element;
+            if (!el) return;
+            if (card.isMatched) {
+                el.classList.add("matched");
+                el.classList.add("flipped");
+                el.classList.remove("disabled");
+            } else if (card.isFlipped) {
+                el.classList.add("flipped");
+                el.classList.remove("matched");
+            } else {
+                el.classList.remove("flipped");
+                el.classList.remove("matched");
+            }
+        });
+    }
+    
+    // Atualiza contador na interface
+    function updateMoveCounter() {
+        moveSpan.innerText = moveCounter;
+    }
+    
+    // Incrementa movimento somente quando válido (duas cartas viradas ou primeira abertura)
+    function incrementMove() {
+        moveCounter++;
+        updateMoveCounter();
+    }
+    
+    // Verifica vitória
+    function checkVictory() {
+        if (matchedPairs === totalPairs) {
+            victoryDiv.style.display = "block";
+            lockBoard = true; // impede qualquer jogada posterior
+        }
+    }
+    
+    // Função principal ao clicar na carta
+    function onCardClick(clickedIndex) {
+        // Previne cliques quando bloqueado, ou vitoria, ou se a carta já está combinada/virada
+        if (lockBoard) return;
+        const clickedCard = cardsData[clickedIndex];
+        if (!clickedCard) return;
+        // já está combinada ou já está virada e não é a primeira a ser desvirada?
+        if (clickedCard.isMatched) return;
+        // Se a carta já está virada e esperando (evita clicar na mesma carta)
+        if (clickedCard.isFlipped) return;
+        
+        // Se estamos no estado de espera por segunda carta ou já temos 2 cartas abertas (mas em razão do lockBoard não deve ocorrer)
+        if (firstCard && secondCard) return;
+        
+        // Vira a carta atual
+        clickedCard.isFlipped = true;
+        syncVisualsFromData();
+        
+        // Lógica de emparelhamento
+        if (!firstCard) {
+            // primeira carta aberta
+            firstCard = clickedCard;
+            firstCard.element = cardsData[clickedIndex].element; // guarda referência
+        } else if (!secondCard && firstCard !== clickedCard) {
+            // segunda carta, diferente da primeira
+            secondCard = clickedCard;
+            // incrementa movimento a cada par de carta virada (primeira e segunda)
+            incrementMove();
+            
+            // Trava o tabuleiro para evitar novo clique durante verificação
+            lockBoard = true;
+            
+            // Verificar se é um match
+            if (firstCard.pairId === secondCard.pairId) {
+                // Match!
+                firstCard.isMatched = true;
+                secondCard.isMatched = true;
+                // Mantém flipped true (already true)
+                matchedPairs++;
+                syncVisualsFromData();
+                
+                // Limpa firstCard e secondCard
+                clearSelectedCards();
+                // Libera board após pequeno delay para animação suave
+                setTimeout(() => {
+                    lockBoard = false;
+                    checkVictory();
+                }, 200);
+            } else {
+                // Não é match: após breve delay, desvira ambas
+                setTimeout(() => {
+                    // Se ainda não foram alteradas por reset acidental
+                    if (firstCard && secondCard && !firstCard.isMatched && !secondCard.isMatched) {
+                        firstCard.isFlipped = false;
+                        secondCard.isFlipped = false;
+                        syncVisualsFromData();
+                    }
+                    clearSelectedCards();
+                    lockBoard = false;
+                    checkVictory();
+                }, 800);
+            }
+        }
+    }
+    
+    // Limpa referências temporárias de cartas selecionadas
+    function clearSelectedCards() {
+        firstCard = null;
+        secondCard = null;
+    }
+    
+    // Reiniciar jogo completamente
+    function restartGame() {
+        // se houver timeout ativo, limpar estado bruto
+        lockBoard = false;
+        if (firstCard || secondCard) {
+            // força reset de todas as flags visuais dos dados
+            for (let card of cardsData) {
+                if (card && !card.isMatched) {
+                    card.isFlipped = false;
+                }
+            }
+            syncVisualsFromData();
+        }
+        clearSelectedCards();
+        // Reiniciar estrutura
+        initGame();
+    }
+    
+    // Tratamento de imagens que possam demorar ou falhar, mas já tem fallback.
+    // Estiliza mensagem de vitória ao reset.
+    
+    // Adicionar evento ao botão
+    restartBtn.addEventListener("click", () => {
+        restartGame();
+    });
+    
+    // Inicialização
+    initGame();
+    
+    // Extra: prevenir duplo clique rápido que possa bugar (já temos lockBoard)
+    // Adicional: caso primeira e segunda carta sejam a mesma (impossível devido ao early return)
+    // Tornar a experiência mobile amigável: touch events já cobertos.
+    
+    // Caso alguma imagem específica quebre, já possui fallback, mas um seguro extra: 
+    // URL das imagens testadas: todas são do Flaticon com bom tempo de resposta. 
+    // Opcional: pré-carregar imagens (mas não necessário)
+    console.log("Jogo da memória carregado! Boa sorte!");
+</script>
+</body>
+</html>
